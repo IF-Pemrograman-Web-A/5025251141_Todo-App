@@ -1,20 +1,25 @@
 document.addEventListener("DOMContentLoaded", () => {
-    // const form = document.querySelector(".todo-form");
-    // const todoList = document.querySelector(".todo-list");
-    // const submitBtn = document.querySelector("button[type='submit']");
-    // const hero = document.getElementById("add");
+    const API_URL = 'backend/todo/';
+    const urlParams = new URLSearchParams(window.location.search);
+    const currentMenu = urlParams.get('menu') || 'personal';
+
+    const form = document.querySelector(".todo-form");
+    const todoList = document.querySelector(".todo-list");
+    const submitBtn = document.querySelector("button[type='submit']");
+    const hero = document.getElementById("add");
     const btnTheme = document.getElementById("btn-theme");
     // const placeHolder = document.getElementById("placehold");
     const addLampiranBtn = document.getElementById("addLampiran");
     const cameraCanvas = document.getElementById('cameraCanvas');
     const videoElement = document.getElementById('cameraVideo');
-    // const batalBtn = document.getElementById('batalBtn');
+    const batalBtn = document.getElementById('batalBtn');
 
     let width = 300;
     let height = 240;
     let capturedImage = null;
 
     let defferredPrompt;
+    const installContainer = document.getElementById('installContainer');
     const installBtn = document.getElementById('installBtn');
 
     window.addEventListener('beforeinstallprompt', (e) => {
@@ -25,35 +30,33 @@ document.addEventListener("DOMContentLoaded", () => {
         if(installContainer){
             installContainer.style.display = 'flex';
         }
+        if(installBtn){
+            installBtn.addEventListener('click', ()=> {
+                installContainer.style.display = 'none';
+                defferredPrompt.prompt();
 
-        installBtn.addEventListener('click', ()=> {
-            installContainer.style.display = 'none';
-            defferredPrompt.prompt();
-
-            defferredPrompt.userChoice.then((choiceResult) => {
-                if(choiceResult.outcome === 'accepted'){
-                    console.log('Pengguna menginstall PWA');
-                } else {
-                    console.log('menolak install');
-                }
-                defferredPrompt = null;
+                defferredPrompt.userChoice.then((choiceResult) => {
+                    if(choiceResult.outcome === 'accepted'){
+                        console.log('Pengguna menginstall PWA');
+                    } else {
+                        console.log('menolak install');
+                    }
+                    defferredPrompt = null;
+                });
             });
-        });
+        }
     });
-
-    window.addEventListener('appinstalled', (evt) => {
-        console.log('PWA berhasil diinstall');
-        if(installContainer) installContainer.style.display = 'none';
-    })
-
-    // let db;
-    // let editingIndex = null;
 
     if('serviceWorker' in navigator){
         navigator.serviceWorker.register('sw.js')
             .then(reg => console.log('Service worker berhasil didaftarkan: ', reg.scope))
             .catch(err => console.error('Service Worker Gagal', err));
     }
+
+    window.addEventListener('appinstalled', (evt) => {
+        console.log('PWA berhasil diinstall');
+        if(installContainer) installContainer.style.display = 'none';
+    })
 
     async function requestNotificationPermission(){
         const result = await Notification.requestPermission();
@@ -87,19 +90,177 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    const form = document.querySelector(".todo-form");
-    if (form) {
-        form.addEventListener("submit", function() {
-            const judulInput = document.getElementById("judul").value;
-            const descInput = document.getElementById("desc").value;
+    async function loadTodos(){
+        try {
+            const response = await fetch(`${API_URL}?menu=${currentMenu}`);
+            const result = await response.json();
 
-            if (Notification.permission === "granted") {
-                new Notification("Todo Baru telah ditambahkan!", {
-                    body: `Judul: ${judulInput}\n${descInput ? 'Deskripsi: ' + descInput : 'Segera selesaikan tugasmu.'}`
+            todoList.innerHTML= "";
+
+            if(response.ok && result.status === 'success' && result.data.length > 0){
+                result.data.forEach((todo) => {
+                    const li = document.createElement("li");
+                    li.className = "todo-item";
+
+                    let namaPriority = "Penting";
+                    if(todo.prioritas === "medium") namaPriority = "medium";
+                    else if(todo.prioritas === "low") namaPriority = "low";
+
+                    li.innerHTML = `
+                        <input type="checkbox" ${todo.selesai == 1 ? "checked": ""} class="toggle-status">
+                        <div class="todo-info">
+                            <h3 class="${todo.selesai == 1? "done" : ""}">
+                                ${escapeHtml(todo.judul)}
+                            </h3>
+                            <span class="badge ${todo.prioritas}">
+                                ${namaPriority}
+                            </span>
+                            ${todo.waktu_notif ? `<p>Deadline: ${todo.waktu_notif.replace('T', ' ')}</p>` : ""}
+                            ${todo.deskripsi ? `<p class="desc">${escapeHtml(todo.deskripsi)}</p>`: ""}
+
+                            ${todo.lampiran ? `
+                                <details style="margin-top: 8px;">
+                                    <summary style="cursor: pointer; font-weight: bold; font-size: 12px; color: #546cf3;">Lihat Lampiran</summary>
+                                    <img src="${todo.lampiran}" alt="Lampiran Tugas" style="margin-top: 5px; width: 100%; max-width: 200px; border-radius: 8px; border: 1px solid #ccc;">
+                                </details>
+                            `: ""}
+                        </div>
+
+                        <div class="todo-actions">
+                            <button type="button" class="btn-edit">Edit</button>
+                            <button type="button" class="btn-delete">Hapus</button>
+                        </div>
+                    `;
+
+                    li.querySelector(".btn-delete").addEventListener("click", async function() {
+                        if(confirm('Yakin ingin hapus?')){
+                            const res = await fetch(API_URL, {
+                                method: 'DELETE',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({id: todo.id })
+                            });
+                            if(res.ok) loadTodos();
+                        }
+                    });
+
+                    li.querySelector(".btn-edit").addEventListener("click", function() {
+                        document.getElementById("todo-id").value = todo.id;
+                        document.getElementById("judul").value = todo.judul;
+                        document.getElementById("desc").value = todo.deskripsi || '';
+                        document.getElementById("prioritas").value = todo.prioritas;
+                        document.getElementById("waktuNotif").value = todo.waktu_notif || '';
+                        document.getElementById("inputLampiran").value = todo.lampiran || '';
+
+                        if(batalBtn) batalBtn.style.display = "inline-block";
+
+                        if(todo.lampiran){
+                            const context = cameraCanvas.getContext('2d');
+                            const img = new Image();
+                            img.onload = function(){
+                                cameraCanvas.width = width;
+                                cameraCanvas.height = height;
+                                context.drawImage(img, 0,0, width, height);
+                                cameraCanvas.style.display = 'block';
+                            };
+                            img.src = todo.lampiran;
+                            capturedImage = todo.lampiran;
+                        } else {
+                            cameraCanvas.style.display = 'none';
+                            capturedImage = null;
+                        }
+
+                        videoElement.style.display = 'none';
+                        const stream = videoElement.srcObject;
+                        if(stream){
+                            stream.getTracks().forEach(track => track.stop());
+                            videoElement.srcObject = null;
+                        }
+
+                        addLampiranBtn.textContent = "Buka Kamera";
+                        if(hero) hero.textContent = "Edit Tugas";
+                        if(submitBtn) submitBtn.textContent = "Update Tugas";
+                    });
+
+                    li.querySelector('.toggle-status').addEventListener("change", async function() {
+                        const newStatus = this.checked ? 1:0;
+                        const res = await fetch(API_URL, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body : JSON.stringify({ id: todo.id, status: newStatus })
+                        });
+                        if(res.ok) loadTodos();
+                    });
+
+                    todoList.appendChild(li);
                 });
+            } else {
+                todoList.innerHTML =  `<p id="placehold">Tidak Ada Tugas Horee</p>`;
+            }
+        } catch(error){
+            console.error('Gagal Memuat data: ', error);
+        }
+    }
+
+    if (form) {
+        form.addEventListener("submit", async function(e) {
+            e.preventDefault();
+
+            const id = document.getElementById("todo-id").value;
+            const judul = document.getElementById("judul").value;
+            const desc = document.getElementById("desc").value;
+            const prioritas = document.getElementById("prioritas").value;
+            const waktuNotif = document.getElementById("waktuNotif").value;
+
+            const payload = {
+                id: id, 
+                judul: judul,
+                desc: desc,
+                prioritas: prioritas,
+                waktuNotif: waktuNotif,
+                kategori: currentMenu,
+                lampiran: capturedImage || document.getElementById("inputLampiran").value
+            }
+
+            const methodType = id ? 'PUT':'POST';
+
+            try {
+                const res = await fetch(API_URL, {
+                    method: methodType,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await res.json();
+                if(res.ok && result.status === 'success'){
+                    if (Notification.permission === "granted") {
+                        new Notification(id ? "Todo Telah Diupdate!" : "Todo Baru Telah Ditambahkan!", {
+                            body: `Judul: ${judul}\n${desc ? 'Deskripsi: ' + desc : 'Segera selesaikan tugasmu.'}`
+                        });
+                    }
+                    resetForm();
+                    loadTodos();
+                } else {
+                    alert("Gagal menyimpan: "+ (result.message || 'Kesalahan server'));
+                }
+            } catch(err){
+                console.error("Error submitting form:", err);
             }
         });
     }
+
+    function resetForm(){
+        form.reset();
+        document.getElementById("todo-id").value = "";
+        capturedImage = null;
+        cameraCanvas.style.display = 'none';
+        videoElement.style.display = 'none';
+        addLampiranBtn.textContent = "Take Picture";
+        if(hero) hero.textContent = "Tambah Tugas Baru";
+        if(submitBtn) submitBtn.textContent = "Tambah Tugas";
+        if(batalBtn) batalBtn.style.display = "none";
+    }
+
+    if(batalBtn) batalBtn.addEventListener('click', resetForm);
 
     // const request = indexedDB.open("TodoDatabase", 1);
 
@@ -370,6 +531,14 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
     });
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+        return text.replace(/[&<>"']/g, m => map[m]);
+    }
+
+    loadTodos();
 
     // batalBtn.addEventListener('click', () => {
     //     form.reset();

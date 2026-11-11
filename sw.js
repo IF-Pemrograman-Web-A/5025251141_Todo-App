@@ -1,4 +1,4 @@
-const CACHE_NAME = 'todo-pwa-v6';
+const CACHE_NAME = 'todo-pwa-v7';
 const ASSETS_TO_CACHE = [
     './index.php',
     './offline.php',
@@ -45,6 +45,10 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    if(event.request.method !== 'GET' || url.pathname.includes('/backend/')){
+        return;
+    }
+
     if (event.request.mode === 'navigate' || (event.request.method === 'GET' && event.request.headers.get('accept').includes('text/html'))) {
         event.respondWith(
             fetch(event.request)
@@ -68,7 +72,10 @@ self.addEventListener('fetch', (event) => {
             }
             return fetch(event.request).then((networkResponse) => {
                 return caches.open(CACHE_NAME).then((cache) => {
-                    cache.put(event.request, networkResponse.clone());
+                    // PERBAIKAN: Hanya lakukan cache.put jika metode request adalah GET
+                    if (event.request.method === 'GET') {
+                        cache.put(event.request, networkResponse.clone());
+                    }
                     return networkResponse;
                 });
             }).catch(() => {});
