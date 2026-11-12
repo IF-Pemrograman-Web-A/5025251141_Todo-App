@@ -14,7 +14,7 @@ require_once '../config.php';
 $method = $_SERVER['REQUEST_METHOD'];
 $input = json_decode(file_get_contents("php://input"), true);
 
-// Tangkap ID dari URL (mendukung format RESTful /todo/{id})
+// Tangkap ID dari URL
 $kategori_get = isset($_GET['menu']) ? $_GET['menu'] : 'personal';
 $id = isset($_GET['id']) ? intval($_GET['id']) : 0;
 
@@ -33,7 +33,7 @@ switch($method){
                     exit();
                 }
 
-                // Cek kepemilikan jika kategori personal[cite: 1, 2]
+                // Cek kepemilikan jika kategori personal
                 if ($todo['kategori'] === 'personal' && $todo['user_id'] != $current_user_id) {
                     http_response_code(403);
                     echo json_encode(["status" => "error", "code" => 403, "message" => "Akses ditolak: Bukan tugas Anda"]);
@@ -45,7 +45,7 @@ switch($method){
                 exit();
             }
 
-            // GET All (Daftar semua tugas berdasarkan menu)[cite: 1, 2]
+            // GET All (Daftar semua tugas berdasarkan menu)
             if($kategori_get !== 'personal' && $kategori_get !== 'shared'){
                 http_response_code(400);
                 echo json_encode(["status" => "error", "code" => 400, "message" => "Kategori Tidak Valid"]);
@@ -80,7 +80,6 @@ switch($method){
             exit();
         }
 
-        // Validasi input enum agar tidak bisa diisi sembarang string
         $allowed_priorities = ['low', 'medium', 'high'];
         $allowed_categories = ['personal', 'shared'];
         if (!in_array($prioritas, $allowed_priorities) || !in_array($kategori, $allowed_categories)) {
@@ -124,7 +123,6 @@ switch($method){
             exit();
         }
 
-        // Cek keberadaan dan kepemilikan data[cite: 1, 2]
         $check_stmt = $pdo->prepare("SELECT * FROM todos WHERE id = ?");
         $check_stmt->execute([$id]);
         $existing_todo = $check_stmt->fetch();
