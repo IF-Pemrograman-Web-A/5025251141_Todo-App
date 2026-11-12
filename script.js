@@ -1,7 +1,7 @@
 document.addEventListener("DOMContentLoaded", () => {
     const API_URL = 'backend/todo/';
-    const urlParams = new URLSearchParams(window.location.search);
-    const currentMenu = urlParams.get('menu') || 'personal';
+    const pathSegments = window.location.pathname.split('/').filter(Boolean);
+    const currentMenu = pathSegments[pathSegments.length - 1] === 'shared' ? 'shared' : 'personal';
 
     const form = document.querySelector(".todo-form");
     const todoList = document.querySelector(".todo-list");
@@ -92,7 +92,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     async function loadTodos(){
         try {
-            const response = await fetch(`${API_URL}?menu=${currentMenu}`);
+            const response = await fetch(`${API_URL}${currentMenu}`);
             const result = await response.json();
 
             todoList.innerHTML= "";
@@ -134,10 +134,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     li.querySelector(".btn-delete").addEventListener("click", async function() {
                         if(confirm('Yakin ingin hapus?')){
-                            const res = await fetch(API_URL, {
+                            const res = await fetch(`${API_URL}${currentMenu}/${todo.id}`, {
                                 method: 'DELETE',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({id: todo.id })
+                                headers: { 'Content-Type': 'application/json' }
                             });
                             if(res.ok) loadTodos();
                         }
@@ -183,10 +182,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     li.querySelector('.toggle-status').addEventListener("change", async function() {
                         const newStatus = this.checked ? 1:0;
-                        const res = await fetch(API_URL, {
+                        const res = await fetch(`${API_URL}${currentMenu}/${todo.id}`, {
                             method: 'PATCH',
                             headers: { 'Content-Type': 'application/json' },
-                            body : JSON.stringify({ id: todo.id, status: newStatus })
+                            body: JSON.stringify({ status: newStatus })
                         });
                         if(res.ok) loadTodos();
                     });
@@ -224,7 +223,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const methodType = id ? 'PUT':'POST';
 
             try {
-                const res = await fetch(API_URL, {
+                const endpoint = id ? `${API_URL}${currentMenu}/${id}` : API_URL;
+                const res = await fetch(endpoint, {
                     method: methodType,
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)

@@ -1,0 +1,10 @@
+RewriteEngine On
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+RewriteRule ^([a-zA-Z]+)$ index.php?menu=$1 [QSA,L]
+
+RewriteRule ^([a-zA-Z]+)/([0-9]+)$ index.php?menu=$1&id=$2 [QSA,L]
+
+RewriteRule ^([0-9]+)$ index.php?id=$1 [QSA,L]
