@@ -1,5 +1,5 @@
 <?php
-// index.php (letakkan di root folder utama proyek Anda)
+// index.php 
 $kategori = isset($_GET['menu']) ? $_GET['menu'] : 'personal';
 
 include 'header.php';
