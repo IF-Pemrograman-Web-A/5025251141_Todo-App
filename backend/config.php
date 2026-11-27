@@ -1,12 +1,16 @@
 <?php
 require_once __DIR__ . '/../vendor/autoload.php';
+
+$dotenv = Dotenv\Dotenv::createImmutable(__DIR__ . '/..');
+$dotenv->load();
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
 
-$host = "localhost; port=3307";
-$db = "db_todo";
-$user = "root";
-$pass = "";
+$host = $_ENV['DB_HOST'] ?? $_SERVER['DB_HOST'] ?? 'localhost';
+$port = $_ENV['DB_PORT'] ?? $_SERVER['DB_PORT'] ?? '';
+$db   = $_ENV['DB_DATABASE'] ?? $_SERVER['DB_DATABASE'] ?? '';
+$user = $_ENV['DB_USERNAME'] ?? $_SERVER['DB_USERNAME'] ?? '';
+$pass = $_ENV['DB_PASSWORD'] ?? $_SERVER['DB_PASSWORD'] ?? '';
 $charset = 'utf8mb4';
 
 $dsn = "mysql:host=$host;dbname=$db;charset=$charset";
